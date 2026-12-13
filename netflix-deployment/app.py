@@ -11,8 +11,10 @@ from pipeline_netflix import latih_dari_csv, prediksi, LABEL_UMUM
 
 st.set_page_config(page_title="Netflix: Movie atau TV Show?", page_icon="🎬", layout="wide")
 
-PATH_MODEL = "model_netflix.joblib"
-PATH_CSV = "netflix_titles.csv"
+# Cari berkas di folder yang sama dengan app.py (aman walau app.py ada di subfolder repo)
+FOLDER_APP = os.path.dirname(os.path.abspath(__file__))
+PATH_MODEL = os.path.join(FOLDER_APP, "model_netflix.joblib")
+PATH_CSV = os.path.join(FOLDER_APP, "netflix_titles.csv")
 
 
 @st.cache_resource(show_spinner=False)
@@ -37,8 +39,9 @@ with st.spinner("Menyiapkan model (pertama kali bisa sekitar 1 menit)..."):
     artefak, sumber = muat_artefak()
 
 if artefak is None:
-    st.error(f"Tidak menemukan `{PATH_MODEL}` maupun `{PATH_CSV}`. "
+    st.error("Tidak menemukan `model_netflix.joblib` maupun `netflix_titles.csv`. "
              "Letakkan salah satunya di folder yang sama dengan app.py.")
+    st.write("Isi folder app.py saat ini:", sorted(os.listdir(FOLDER_APP)))
     st.stop()
 
 daftar_rating = list(artefak["ohe"].categories_[0])
@@ -64,7 +67,7 @@ CONTOH = {
     "Kosong": dict(judul="", tahun=2020, rating="TV-MA", negara=["United States"], genre=["Dramas"], desk=""),
     "Contoh TV Show": dict(
         judul="Contoh serial", tahun=2019, rating="TV-MA", negara=["South Korea"],
-        genre=["International", "Romantic", "Dramas"] , desk=(
+        genre=["International", "Romance", "Dramas"] , desk=(
             "In this series, a young detective and her estranged family uncover secrets "
             "across a small town over the course of one turbulent season.")),
     "Contoh Movie": dict(

@@ -55,8 +55,8 @@ KAMUS_GENRE = {
     "TV Horror": "Horror",
     "International Movies": "International",
     "International TV Shows": "International",
-    "Romantic Movies": "Romantic",
-    "Romantic TV Shows": "Romantic",
+    "Romantic Movies": "Romance",
+    "Romantic TV Shows": "Romance",
     "Sci-Fi & Fantasy": "Sci-Fi & Fantasy",
     "TV Sci-Fi & Fantasy": "Sci-Fi & Fantasy",
     "Stand-Up Comedy": "Stand-Up Comedy",
@@ -159,7 +159,7 @@ def latih_pengubah(df_latih):
             + [f"rating_{c}" for c in ohe.categories_[0]]
             + [f"genre_{g}" for g in cv_genre.get_feature_names_out()]
             + [f"negara_{n}" for n in cv_negara.get_feature_names_out()]
-            + [f"tfidf_{k}" for k in tfidf.get_feature_names_out()])
+            + [f"kata_{k}" for k in tfidf.get_feature_names_out()])
     return {"ohe": ohe, "cv_genre": cv_genre, "cv_negara": cv_negara,
             "tfidf": tfidf, "nama_fitur": nama}
 
