@@ -11,371 +11,112 @@ import streamlit as st
 
 from pipeline_netflix import latih_dari_csv, prediksi
 
-st.set_page_config(page_title="Klasifikasi Konten Netflix", page_icon="🎬",
+st.set_page_config(page_title="Movie atau TV Show? · Klasifikasi Netflix", page_icon="🎬",
                    layout="wide", initial_sidebar_state="collapsed")
 
 FOLDER_APP = os.path.dirname(os.path.abspath(__file__))
 PATH_MODEL = os.path.join(FOLDER_APP, "model_netflix.joblib")
 PATH_CSV = os.path.join(FOLDER_APP, "netflix_titles.csv")
 
-MERAH, MERAH_GELAP, BIRU = "#E50914", "#B20710", "#3DA9FC"
+MERAH, MERAH_TUA, EMAS, KRIM, TEAL = "#E50914", "#8C0A10", "#E8B04A", "#F3EBDD", "#5EC8C0"
+
+
+def tampil(teks):
+    """Render HTML tanpa baris kosong/indentasi agar tidak dibaca sebagai blok kode Markdown."""
+    st.markdown(" ".join(b.strip() for b in teks.splitlines() if b.strip()), unsafe_allow_html=True)
+
 
 # ====================================================================== STYLE
 st.markdown(f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-html, body, [class*="css"], .stMarkdown, .stTextInput, .stTextArea, .stSelectbox {{
-    font-family: 'Inter', sans-serif;
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+html, body, .stApp, .stMarkdown, p, label, input, textarea, button, [data-baseweb] {{
+    font-family: 'Plus Jakarta Sans', sans-serif;
 }}
 .stApp {{
     background:
-        radial-gradient(1200px 500px at 85% -10%, rgba(229,9,20,.22), transparent 60%),
-        radial-gradient(900px 400px at -10% 10%, rgba(61,169,252,.08), transparent 60%),
-        #0B0B0F;
+        radial-gradient(900px 520px at 100% 0%, rgba(229,9,20,.20), transparent 62%),
+        radial-gradient(700px 420px at 0% 30%, rgba(232,176,74,.07), transparent 60%),
+        #0E0B0A;
 }}
-.block-container {{ padding-top: 2rem; padding-bottom: 3rem; max-width: 1200px; }}
-#MainMenu, footer, header [data-testid="stToolbar"] {{ visibility: hidden; }}
+.stApp::before {{
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .06;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}}
+.block-container {{ padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1180px; position: relative; z-index: 1; }}
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {{ visibility: hidden; }}
+[data-testid="stHeader"] {{ background: transparent; }}
+
+/* ---------- nav ---------- */
+.nav {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }}
+.logo {{ font-family: 'Bebas Neue'; font-size: 30px; letter-spacing: .06em; color: {MERAH}; line-height: 1; }}
+.logo span {{ color: {KRIM}; }}
+.nav .meta {{ color: #8E857A; font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; }}
+.nav .meta b {{ color: {KRIM}; font-weight: 700; }}
 
 /* ---------- hero ---------- */
-.hero {{
-    position: relative; overflow: hidden;
-    border-radius: 24px; padding: 38px 40px 34px;
-    background: linear-gradient(135deg, rgba(229,9,20,.95) 0%, rgba(120,4,10,.95) 55%, rgba(20,20,26,.95) 100%);
-    box-shadow: 0 20px 60px rgba(229,9,20,.25);
-    margin-bottom: 22px;
-}}
-.hero::after {{
-    content: "🎬"; position: absolute; right: 34px; top: 10px;
-    font-size: 150px; opacity: .13; transform: rotate(-12deg);
-}}
-.hero .kicker {{ letter-spacing: .22em; font-size: 12px; font-weight: 700; color: #FFD7D9; text-transform: uppercase; }}
-.hero h1 {{ color: #fff; font-size: 44px; line-height: 1.08; font-weight: 900; margin: 8px 0 10px; padding: 0; }}
-.hero p {{ color: #FBE4E5; font-size: 16px; max-width: 720px; margin: 0 0 18px; }}
-.chip {{
-    display: inline-block; margin: 0 8px 6px 0; padding: 6px 12px; border-radius: 999px;
-    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
-    color: #fff; font-size: 12.5px; font-weight: 600;
-}}
+.hero {{ display: grid; grid-template-columns: 1.15fr .85fr; gap: 30px; align-items: center; margin-bottom: 26px; }}
+.eyebrow {{ display: inline-flex; gap: 8px; align-items: center; color: {EMAS}; font-size: 12px; font-weight: 700;
+           letter-spacing: .22em; text-transform: uppercase; }}
+.eyebrow::before {{ content: ""; width: 26px; height: 1px; background: {EMAS}; }}
+.hero h1 {{ font-family: 'Bebas Neue'; font-weight: 400; color: {KRIM}; font-size: 104px; line-height: .86;
+           letter-spacing: .01em; margin: 14px 0 6px; padding: 0; }}
+.hero h1 em {{ font-family: 'DM Serif Display'; font-style: italic; color: {MERAH}; font-size: 74px;
+              letter-spacing: 0; text-transform: none; padding: 0 6px; }}
+.hero p.lead {{ color: #B9AFA3; font-size: 16.5px; line-height: 1.65; max-width: 540px; margin: 14px 0 20px; }}
+.pill {{ display: inline-block; margin: 0 8px 8px 0; padding: 7px 14px; border-radius: 999px; font-size: 12.5px;
+        font-weight: 600; color: {KRIM}; background: rgba(243,235,221,.05); border: 1px solid rgba(243,235,221,.14); }}
 
-/* ---------- kartu metrik ---------- */
-.grid4 {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 26px; }}
-@media (max-width: 800px) {{ .grid4 {{ grid-template-columns: repeat(2, 1fr); }} .hero h1 {{ font-size: 32px; }} }}
-.kartu {{
-    background: linear-gradient(180deg, #18181F, #121217);
-    border: 1px solid #26262F; border-radius: 18px; padding: 18px 20px;
-    transition: transform .15s ease, border-color .15s ease;
+.posters {{ position: relative; height: 330px; }}
+.poster {{ position: absolute; width: 150px; height: 250px; border-radius: 14px; padding: 16px;
+          display: flex; flex-direction: column; justify-content: flex-end; color: #fff;
+          box-shadow: 0 24px 50px rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.08); overflow: hidden; }}
+.poster::before {{ content: ""; position: absolute; inset: 0;
+                  background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.65)); }}
+.poster > * {{ position: relative; }}
+.poster .tag {{ font-size: 10px; font-weight: 800; letter-spacing: .18em; opacity: .85; }}
+.poster .nm {{ font-family: 'Bebas Neue'; font-size: 30px; line-height: .95; letter-spacing: .02em; }}
+.poster .big {{ position: absolute; top: 12px; right: 14px; left: auto; font-size: 44px; opacity: .9; }}
+.p1 {{ left: 0;  top: 46px; transform: rotate(-9deg); background: linear-gradient(160deg,#5B1013,#1B0B0C); }}
+.p2 {{ left: calc(50% - 75px); top: 0;  transform: rotate(2deg);  z-index: 2; background: linear-gradient(160deg,{MERAH},#5A0408); }}
+.p3 {{ right: 0; top: 52px; text-align: right; align-items: flex-end; transform: rotate(10deg); background: linear-gradient(160deg,#2A4A4C,#0F1A1B); }}
+.p3 .big {{ left: 14px; right: auto; }}
+.poster:hover {{ transform: rotate(0) translateY(-6px); transition: transform .25s ease; z-index: 3; }}
+
+/* ---------- marquee ---------- */
+.marquee {{ overflow: hidden; border-top: 1px solid #2A2320; border-bottom: 1px solid #2A2320;
+           padding: 12px 0; margin: 4px 0 26px; mask-image: linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent); }}
+.marquee .track {{ display: inline-flex; gap: 34px; white-space: nowrap; animation: geser 38s linear infinite; }}
+.marquee span {{ font-family: 'Bebas Neue'; font-size: 22px; letter-spacing: .08em; color: #5E554D; }}
+.marquee span.on {{ color: {EMAS}; }}
+@keyframes geser {{ from {{ transform: translateX(0); }} to {{ transform: translateX(-50%); }} }}
+
+/* ---------- metrik film strip ---------- */
+.strip {{ display: grid; grid-template-columns: repeat(4,1fr); gap: 0; margin-bottom: 30px; border-radius: 18px;
+         background: #151110; border: 1px solid #2A2320; position: relative; overflow: hidden; }}
+.strip::before, .strip::after {{ content: ""; position: absolute; left: 0; right: 0; height: 10px;
+         background: radial-gradient(circle at 9px 5px, #0E0B0A 3.2px, transparent 3.6px) 0 0/18px 10px repeat-x; }}
+.strip::before {{ top: 4px; }} .strip::after {{ bottom: 4px; }}
+.frame {{ padding: 26px 24px 24px; border-right: 1px dashed #2A2320; }}
+.frame:last-child {{ border-right: none; }}
+.frame .lbl {{ color: #8E857A; font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }}
+.frame .val {{ font-family: 'DM Serif Display'; color: {KRIM}; font-size: 40px; line-height: 1.05; margin-top: 6px; }}
+.frame .val small {{ font-size: 20px; color: #8E857A; }}
+.frame .sub {{ color: #6E655C; font-size: 12px; margin-top: 4px; }}
+.frame .bar {{ height: 3px; background: #2A2320; border-radius: 9px; margin-top: 12px; overflow: hidden; }}
+.frame .bar div {{ height: 100%; background: linear-gradient(90deg,{MERAH},{EMAS}); }}
+
+@media (max-width: 860px) {{
+  .hero {{ grid-template-columns: 1fr; }} .hero h1 {{ font-size: 72px; }} .hero h1 em {{ font-size: 52px; }}
+  .posters {{ display: none; }} .strip {{ grid-template-columns: repeat(2,1fr); }}
+  .frame:nth-child(2) {{ border-right: none; }}
 }}
-.kartu:hover {{ transform: translateY(-2px); border-color: {MERAH}; }}
-.kartu .lbl {{ color: #9A9AA8; font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }}
-.kartu .val {{ color: #fff; font-size: 30px; font-weight: 800; margin-top: 4px; }}
-.kartu .sub {{ color: #6F6F7D; font-size: 12px; margin-top: 2px; }}
 
 /* ---------- tabs ---------- */
-.stTabs [data-baseweb="tab-list"], .stTabs [role="tablist"] {{ gap: 10px; border-bottom: none !important; }}
-.stTabs [role="tab"] {{
-    background: #16161C !important; border: 1px solid #26262F !important; border-radius: 12px !important;
-    padding: 10px 20px !important; margin: 0 !important; height: auto !important;
-}}
-.stTabs [role="tab"] p {{ color: #C9C9D3; font-weight: 600; font-size: 14.5px; }}
-.stTabs [role="tab"][aria-selected="true"] {{
-    background: linear-gradient(90deg, {MERAH}, {MERAH_GELAP}) !important; border-color: {MERAH} !important;
-    box-shadow: 0 6px 18px rgba(229,9,20,.35);
-}}
-.stTabs [role="tab"][aria-selected="true"] p {{ color: #fff; }}
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{ display: none !important; }}
-
-/* ---------- form ---------- */
-[data-testid="stForm"] {{
-    background: #121217; border: 1px solid #26262F; border-radius: 20px; padding: 22px 24px;
-}}
-.stButton > button, .stFormSubmitButton > button, .stDownloadButton > button {{
-    border-radius: 12px; font-weight: 700; padding: .65rem 1rem;
-}}
-.stFormSubmitButton > button {{
-    background: linear-gradient(90deg, {MERAH}, {MERAH_GELAP}); border: none; color: #fff;
-    box-shadow: 0 8px 24px rgba(229,9,20,.35);
-}}
-.stFormSubmitButton > button:hover {{ filter: brightness(1.1); color: #fff; }}
-.judul-bagian {{ color: #fff; font-size: 20px; font-weight: 800; margin: 6px 0 12px; }}
-.judul-bagian span {{ color: {MERAH}; }}
-
-/* ---------- hasil ---------- */
-.hasil {{
-    border-radius: 22px; padding: 26px 28px; margin-top: 18px;
-    border: 1px solid #2A2A33; background: #121217;
-    display: grid; grid-template-columns: 220px 1fr; gap: 26px; align-items: center;
-}}
-@media (max-width: 800px) {{ .hasil {{ grid-template-columns: 1fr; }} }}
-.hasil .ikon {{
-    border-radius: 18px; height: 170px; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; color: #fff;
-}}
-.hasil .ikon .e {{ font-size: 58px; line-height: 1; }}
-.hasil .ikon .t {{ font-size: 26px; font-weight: 900; margin-top: 10px; }}
-.hasil .judul {{ color: #9A9AA8; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }}
-.hasil .kalimat {{ color: #fff; font-size: 22px; font-weight: 700; margin: 4px 0 16px; }}
-.barprob {{ display: flex; height: 16px; border-radius: 999px; overflow: hidden; background: #22222A; }}
-.barprob div {{ height: 100%; }}
-.legenda {{ display: flex; justify-content: space-between; margin-top: 8px; font-size: 13.5px; color: #C9C9D3; }}
-.legenda b {{ color: #fff; }}
-.yakin {{ display: inline-block; margin-top: 14px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }}
-
-/* ---------- confusion matrix ---------- */
-.cm {{ display: grid; grid-template-columns: 120px 1fr 1fr; gap: 8px; }}
-.cm div {{ border-radius: 12px; padding: 14px; text-align: center; }}
-.cm .h {{ color: #9A9AA8; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }}
-.cm .sel {{ color: #fff; font-weight: 800; font-size: 26px; }}
-.cm .sel small {{ display: block; font-size: 11.5px; font-weight: 600; opacity: .8; }}
-
-.info {{ background: #121217; border: 1px solid #26262F; border-radius: 18px; padding: 18px 22px; color: #C9C9D3; }}
-.info b {{ color: #fff; }}
-.footer {{ text-align: center; color: #6F6F7D; font-size: 12.5px; margin-top: 40px; }}
-</style>
-""", unsafe_allow_html=True)
-
-
-# ====================================================================== MODEL
-@st.cache_resource(show_spinner=False)
-def muat_artefak():
-    """Muat model tersimpan. Jika tidak ada / versi tidak cocok, latih ulang dari CSV."""
-    if os.path.exists(PATH_MODEL):
-        try:
-            return joblib.load(PATH_MODEL), "file model"
-        except Exception:
-            pass
-    if os.path.exists(PATH_CSV):
-        artefak = latih_dari_csv(PATH_CSV)
-        try:
-            joblib.dump(artefak, PATH_MODEL, compress=3)
-        except Exception:
-            pass
-        return artefak, "dilatih ulang dari dataset"
-    return None, None
-
-
-with st.spinner("Menyiapkan model (pertama kali bisa sekitar 1 menit)..."):
-    artefak, sumber = muat_artefak()
-
-if artefak is None:
-    st.error("Tidak menemukan `model_netflix.joblib` maupun `netflix_titles.csv`. "
-             "Letakkan salah satunya di folder yang sama dengan app.py.")
-    st.write("Isi folder app.py saat ini:", sorted(os.listdir(FOLDER_APP)))
-    st.stop()
-
-daftar_rating = list(artefak["ohe"].categories_[0])
-daftar_genre = list(artefak["cv_genre"].get_feature_names_out())
-daftar_negara = list(artefak["cv_negara"].get_feature_names_out())
-m = artefak["metrik"]
-
-
-def angka(x, d=4):
-    return f"{x:.{d}f}".replace(".", ",")
-
-
-# ====================================================================== HERO
-st.markdown(f"""
-<div class="hero">
-  <div class="kicker">Praktikum Machine Learning · Random Forest</div>
-  <h1>Movie atau TV Show?</h1>
-  <p>Tebak jenis sebuah judul di katalog Netflix hanya dari metadatanya: tahun rilis, rating usia,
-     negara produksi, genre, dan sinopsis cerita.</p>
-  <span class="chip">🌲 300 pohon keputusan</span>
-  <span class="chip">🧩 {m['n_fitur']:,} fitur</span>
-  <span class="chip">🎞️ 8.807 judul Netflix</span>
-  <span class="chip">⚙️ Tuning GridSearchCV</span>
-</div>
-""".replace("1,270", "1.270"), unsafe_allow_html=True)
-
-st.markdown(f"""
-<div class="grid4">
-  <div class="kartu"><div class="lbl">Accuracy</div><div class="val">{angka(m['accuracy'])}</div><div class="sub">pada {m['n_uji']:,} data uji</div></div>
-  <div class="kartu"><div class="lbl">F1-score TV Show</div><div class="val">{angka(m['f1'])}</div><div class="sub">kelas minoritas</div></div>
-  <div class="kartu"><div class="lbl">Recall TV Show</div><div class="val">{angka(m['recall'])}</div><div class="sub">TV Show yang ditemukan</div></div>
-  <div class="kartu"><div class="lbl">ROC-AUC</div><div class="val">{angka(m['roc_auc'])}</div><div class="sub">daya pembeda kelas</div></div>
-</div>
-""".replace("1,762", "1.762"), unsafe_allow_html=True)
-
-
-def kartu_hasil(label, p, judul=""):
-    tv = label == "TV Show"
-    warna = MERAH if tv else BIRU
-    latar = (f"linear-gradient(135deg,{MERAH},{MERAH_GELAP})" if tv
-             else "linear-gradient(135deg,#3DA9FC,#1F6FB2)")
-    p_kelas = p if tv else 1 - p
-    if p_kelas >= .85:
-        teks, bg = "Sangat yakin", "rgba(46,204,113,.15); color:#2ECC71"
-    elif p_kelas >= .65:
-        teks, bg = "Cukup yakin", "rgba(241,196,15,.15); color:#F1C40F"
-    else:
-        teks, bg = "Kurang yakin, dekat ambang 0,5", "rgba(230,126,34,.15); color:#E67E22"
-    nama = f"“{html.escape(judul)}”" if judul.strip() else "Judul ini"
-    st.markdown(f"""
-    <div class="hasil" style="border-color:{warna}55; box-shadow:0 18px 50px {warna}22;">
-      <div class="ikon" style="background:{latar};">
-        <div class="e">{'📺' if tv else '🎞️'}</div><div class="t">{label}</div>
-      </div>
-      <div>
-        <div class="judul">Hasil prediksi</div>
-        <div class="kalimat">{nama} diprediksi sebagai <span style="color:{warna}">{label}</span></div>
-        <div class="barprob">
-          <div style="width:{(1 - p) * 100:.1f}%; background:{BIRU};"></div>
-          <div style="width:{p * 100:.1f}%; background:{MERAH};"></div>
-        </div>
-        <div class="legenda">
-          <span>🎞️ Movie <b>{(1 - p) * 100:.1f}%</b></span>
-          <span>TV Show <b>{p * 100:.1f}%</b> 📺</span>
-        </div>
-        <span class="yakin" style="background:{bg};">● {teks} ({p_kelas * 100:.1f}%)</span>
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-
-tab1, tab2, tab3 = st.tabs(["🔮  Prediksi Satu Judul", "📄  Prediksi Banyak (CSV)", "📊  Tentang Model"])
-
-# ====================================================================== TAB 1
-CONTOH = {
-    "✏️ Isi sendiri": dict(judul="", tahun=2020, rating="TV-MA", negara=["United States"], genre=["Dramas"], desk=""),
-    "📺 Contoh TV Show": dict(
-        judul="Hometown Secrets", tahun=2019, rating="TV-MA", negara=["South Korea"],
-        genre=["International", "Romance", "Dramas"], desk=(
-            "In this series, a young detective and her estranged family uncover secrets "
-            "across a small town over the course of one turbulent season.")),
-    "🎞️ Contoh Movie": dict(
-        judul="One Last Heist", tahun=2008, rating="PG-13", negara=["United States"],
-        genre=["Action & Adventure", "Comedies"], desk=(
-            "When a retired cop is pulled back for one last job, he teams up with an "
-            "unlikely partner to stop a heist before the night is over.")),
-}
-
-with tab1:
-    st.markdown('<div class="judul-bagian">Masukkan metadata <span>judul</span></div>', unsafe_allow_html=True)
-    pilih = st.radio("Isi otomatis dengan:", list(CONTOH), horizontal=True, label_visibility="collapsed")
-    c = CONTOH[pilih]
-    with st.form("form_prediksi"):
-        kiri, kanan = st.columns(2, gap="large")
-        with kiri:
-            judul = st.text_input("🎬 Judul", c["judul"], placeholder="Opsional, tidak dipakai sebagai fitur")
-            a, b = st.columns(2)
-            tahun = a.number_input("📅 Tahun rilis", 1925, 2030, c["tahun"], step=1)
-            rating = b.selectbox("🔞 Rating usia", daftar_rating,
-                                 index=daftar_rating.index(c["rating"]) if c["rating"] in daftar_rating else 0)
-            negara = st.multiselect("🌍 Negara produksi", daftar_negara,
-                                    [n for n in c["negara"] if n in daftar_negara],
-                                    placeholder="Pilih satu atau lebih negara")
-            negara_lain = st.text_input("➕ Negara lain (opsional)", placeholder="Pisahkan dengan koma, contoh: Indonesia, Thailand")
-        with kanan:
-            genre = st.multiselect("🎭 Genre", daftar_genre, [g for g in c["genre"] if g in daftar_genre],
-                                   placeholder="Pilih genre")
-            desk = st.text_area("📝 Sinopsis (bahasa Inggris)", c["desk"], height=205,
-                                placeholder="Tempel deskripsi cerita dari Netflix atau IMDb...")
-        kirim = st.form_submit_button("🔮  Prediksi Sekarang", width="stretch")
-
-    if kirim:
-        semua_negara = negara + [n.strip() for n in negara_lain.split(",") if n.strip()]
-        baris = pd.DataFrame([{
-            "title": judul, "release_year": tahun, "rating": rating,
-            "country": ", ".join(semua_negara) if semua_negara else None,
-            "listed_in": ", ".join(genre) if genre else None,
-            "description": desk,
-        }])
-        label, prob = prediksi(artefak, baris)
-        kartu_hasil(label[0], float(prob[0]), judul)
-        if not desk.strip():
-            st.warning("Sinopsis kosong. TF-IDF deskripsi adalah kelompok fitur paling berpengaruh "
-                       "(37,38%), jadi prediksi tanpa sinopsis kurang akurat.")
-
-# ====================================================================== TAB 2
-with tab2:
-    st.markdown('<div class="judul-bagian">Prediksi <span>banyak judul</span> sekaligus</div>', unsafe_allow_html=True)
-    st.markdown('<div class="info">Unggah CSV berformat sama dengan <b>netflix_titles.csv</b>. '
-                'Kolom yang dipakai: <b>release_year, rating, country, listed_in, description</b>. '
-                'Kolom <b>title</b> dan <b>type</b> opsional. Kalau ada kolom <b>type</b>, '
-                'aplikasi juga menghitung accuracy-nya.</div>', unsafe_allow_html=True)
-    st.write("")
-    contoh_csv = pd.DataFrame([
-        {"title": "Village of Three", "type": "TV Show", "release_year": 2021, "rating": "TV-14", "country": "India",
-         "listed_in": "International TV Shows, TV Dramas",
-         "description": "A family saga follows three generations as they fight to keep their village alive across two seasons."},
-        {"title": "Motel Nine", "type": "Movie", "release_year": 1999, "rating": "R", "country": "United States",
-         "listed_in": "Thrillers, Independent Movies",
-         "description": "A troubled man wakes up in a motel with no memory and a stranger's gun."},
-    ])
-    k1, k2 = st.columns([1, 2])
-    k1.download_button("⬇️  Unduh template CSV", contoh_csv.to_csv(index=False),
-                       "template_prediksi.csv", "text/csv", width="stretch")
-    berkas = st.file_uploader("Pilih berkas CSV", type="csv", label_visibility="collapsed")
-    if berkas is not None:
-        df_in = pd.read_csv(berkas)
-        label, prob = prediksi(artefak, df_in)
-        df_out = df_in.copy()
-        df_out["prediksi"] = label
-        df_out["prob_tv_show"] = prob.round(4)
-        n_movie, n_tv = int((label == "Movie").sum()), int((label == "TV Show").sum())
-        ada_type = "type" in df_out.columns and df_out["type"].isin(["Movie", "TV Show"]).all()
-        akurasi = (df_out["type"] == df_out["prediksi"]).mean() if ada_type else None
-        st.markdown(f"""
-        <div class="grid4">
-          <div class="kartu"><div class="lbl">Total judul</div><div class="val">{len(df_out)}</div></div>
-          <div class="kartu"><div class="lbl">🎞️ Movie</div><div class="val" style="color:{BIRU}">{n_movie}</div></div>
-          <div class="kartu"><div class="lbl">📺 TV Show</div><div class="val" style="color:{MERAH}">{n_tv}</div></div>
-          <div class="kartu"><div class="lbl">Accuracy berkas</div><div class="val">{angka(akurasi) if akurasi is not None else '–'}</div></div>
-        </div>""", unsafe_allow_html=True)
-        kolom = [k for k in ["title", "type", "prediksi", "prob_tv_show", "release_year", "rating"] if k in df_out]
-        st.dataframe(df_out[kolom], width="stretch", hide_index=True,
-                     column_config={"prob_tv_show": st.column_config.ProgressColumn(
-                         "Prob. TV Show", min_value=0, max_value=1, format="%.3f")})
-        st.download_button("⬇️  Unduh hasil prediksi", df_out.to_csv(index=False),
-                           "hasil_prediksi.csv", "text/csv")
-
-# ====================================================================== TAB 3
-with tab3:
-    kiri, kanan = st.columns(2, gap="large")
-    with kiri:
-        st.markdown('<div class="judul-bagian">Metrik pada <span>data uji</span></div>', unsafe_allow_html=True)
-        st.dataframe(pd.DataFrame({
-            "Metrik": ["Accuracy", "Precision (TV Show)", "Recall (TV Show)", "F1-score (TV Show)",
-                       "F1 macro", "ROC-AUC", "Average Precision"],
-            "Nilai": [m[k] for k in ["accuracy", "precision", "recall", "f1", "f1_macro", "roc_auc", "avg_precision"]],
-        }), hide_index=True, width="stretch",
-            column_config={"Nilai": st.column_config.ProgressColumn("Nilai", min_value=0, max_value=1, format="%.4f")})
-
-        st.markdown('<div class="judul-bagian">Confusion <span>matrix</span></div>', unsafe_allow_html=True)
-        st.markdown(f"""
-        <div class="cm">
-          <div></div><div class="h">Prediksi Movie</div><div class="h">Prediksi TV Show</div>
-          <div class="h">Aktual Movie</div>
-          <div class="sel" style="background:#1F6FB2">{m['tn']:,}<small>TN · benar</small></div>
-          <div class="sel" style="background:#2A2A33">{m['fp']}<small>FP · salah</small></div>
-          <div class="h">Aktual TV Show</div>
-          <div class="sel" style="background:#2A2A33">{m['fn']}<small>FN · salah</small></div>
-          <div class="sel" style="background:{MERAH_GELAP}">{m['tp']}<small>TP · benar</small></div>
-        </div>""".replace(",", "."), unsafe_allow_html=True)
-
-    with kanan:
-        st.markdown('<div class="judul-bagian">15 fitur <span>paling berpengaruh</span></div>', unsafe_allow_html=True)
-        penting = pd.Series(artefak["fitur_penting"]).rename("importance").reset_index()
-        penting.columns = ["fitur", "importance"]
-        st.bar_chart(penting, x="fitur", y="importance", horizontal=True, color=MERAH,
-                     sort="-importance", height=470)
-
-    st.markdown('<div class="judul-bagian">Alur <span>model</span></div>', unsafe_allow_html=True)
-    st.markdown(f"""
-    <div class="info">
-    <b>1. Cleaning</b>: durasi yang salah masuk kolom rating dipindahkan, NR/UR menjadi Unrated, negara kosong menjadi Unknown,
-    dan genre varian Movies/TV Shows disatukan supaya tidak membocorkan target.<br>
-    <b>2. Fitur ({m['n_fitur']:,})</b>: 4 numerik (tahun rilis, jumlah genre, jumlah negara, jumlah kata), one-hot rating,
-    multi-hot genre dan negara, serta TF-IDF sinopsis (maks. 1.200 kata).<br>
-    <b>3. Model</b>: Random Forest dengan <code>n_estimators=300</code>, <code>min_samples_leaf=2</code>,
-    <code>max_features='sqrt'</code>, <code>class_weight='balanced_subsample'</code>, dan ambang keputusan 0,5.<br>
-    <b>4. Data</b>: {m['n_latih']:,} data latih dan {m['n_uji']:,} data uji (stratified 80:20, random_state=2026).
-    Kolom <code>duration</code> tidak dipakai karena membocorkan target.<br>
-    <span style="color:#6F6F7D">Sumber model: {sumber} · scikit-learn {artefak['versi_sklearn']}</span>
-    </div>""".replace("1,270", "1.270").replace("7,045", "7.045").replace("1,762", "1.762"),
-        unsafe_allow_html=True)
-
-st.markdown("""
-<div class="footer">
-  Dibuat oleh <b>Yolanda Isabella Sriratu Rosari</b> · 2455301197 · Politeknik Caltex Riau<br>
-  Dataset: Netflix Movies and TV Shows (Shivam Bansal, Kaggle) · Praktikum Machine Learning 2026/2027
-</div>""", unsafe_allow_html=True)
+.stTabs [role="tablist"] {{ gap: 6px; border-bottom: 1px solid #2A2320 !important; padding-bottom: 0; }}
+.stTabs [role="tab"] {{ background: transparent !important; border: none !important; padding: 12px 18px !important;
+                       height: auto !important; border-radius: 0 !important; }}
+.stTabs [role="tab"] p {{ color: #8E857A; font-weight: 700; font-size: 14.5px; letter-spacing: .02em; }}
+.stTabs [role="tab"][aria-selected="true"] p {{ color: {KRIM}; }}
+.stTabs [data-baseweb="tab-highlight"] {{ background: {MERAH} !important; height: 3px !important; border-radius: 3px; }}
+.stTabs [data-baseweb="tab-border"] {{ display: none !important; }}
